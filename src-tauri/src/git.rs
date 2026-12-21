@@ -83,12 +83,31 @@ fn base(root: &Path) -> Command {
     // Stops OpenSSH reaching for a GUI passphrase dialog nobody is watching.
     cmd.env("SSH_ASKPASS_REQUIRE", "never");
 
+    // An app opened from Finder or the Dock gets launchd's bare PATH, not the
+    // shell's, so git -- and any credential helper it calls -- would differ
+    // from the ones that work in the user's terminal.
+    #[cfg(target_os = "macos")]
+    cmd.env("PATH", with_homebrew(&std::env::var("PATH").unwrap_or_default()));
+
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     cmd
+}
+
+/// `path` with the Homebrew directories in front, where its shell setup puts
+/// them. Ones already listed stay where they are.
+#[cfg(target_os = "macos")]
+fn with_homebrew(path: &str) -> String {
+    let listed: Vec<&str> = path.split(':').filter(|p| !p.is_empty()).collect();
+    let mut dirs: Vec<&str> = ["/opt/homebrew/bin", "/usr/local/bin"]
+        .into_iter()
+        .filter(|d| !listed.contains(d))
+        .collect();
+    dirs.extend(if listed.is_empty() { vec!["/usr/bin", "/bin"] } else { listed });
+    dirs.join(":")
 }
 
 fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<String> {
@@ -147,6 +166,13 @@ fn quiet(root: &Path, args: &[&str]) -> Option<Out> {
 // ---------------------------------------------------------------------------
 
 pub fn is_repo(root: &Path) -> bool {
+    // Without the developer tools, /usr/bin/git is a stub that pops up an
+    // offer to install them. This runs at every launch, so rule out the
+    // ordinary non-repo folder without calling it.
+    #[cfg(target_os = "macos")]
+    if !root.ancestors().any(|dir| dir.join(".git").exists()) {
+        return false;
+    }
     quiet(root, &["rev-parse", "--is-inside-work-tree"]).is_some_and(|o| o.ok())
 }
 
@@ -490,6 +516,18 @@ pub fn merge_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn homebrew_is_added_to_a_bare_path_and_not_repeated() {
+        assert_eq!(
+            with_homebrew("/usr/bin:/bin"),
+            "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        );
+        let shell = "/usr/local/bin:/opt/homebrew/bin:/usr/bin";
+        assert_eq!(with_homebrew(shell), shell);
+        assert!(with_homebrew("").ends_with(":/usr/bin:/bin"));
+    }
 
     #[test]
     fn merges_edits_to_different_lines_without_a_conflict() {

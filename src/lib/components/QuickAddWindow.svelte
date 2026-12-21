@@ -5,6 +5,7 @@
   import { tagStyle } from "../colors";
   import { formatDue } from "../dates";
   import { undoable } from "../history";
+  import { isMac } from "../platform";
   import { parseQuickAdd } from "../quickadd";
   import { emptyTask, PRIORITY_LABEL } from "../types";
   import Icon from "./Icon.svelte";
@@ -162,10 +163,10 @@
       class="btn primary go"
       onclick={submit}
       disabled={busy || !parsed.title.trim()}
-      title={notesFocused ? "Add the task (Ctrl+Enter)" : "Add the task (Enter)"}
+      title={notesFocused ? `Add the task (${isMac ? "⌘" : "Ctrl+"}Enter)` : "Add the task (Enter)"}
     >
       Add
-      {#if notesFocused}<kbd class="sc">ctrl</kbd>{/if}
+      {#if notesFocused}<kbd class="sc">{isMac ? "⌘" : "ctrl"}</kbd>{/if}
       <kbd class="sc">&crarr;</kbd>
     </button>
   </div>

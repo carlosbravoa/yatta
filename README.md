@@ -100,11 +100,34 @@ Releases are cut by pushing a version tag: bump the version in
 `snap/snapcraft.yaml`, commit, then `git tag v<version> && git push --tags`.
 The `Release` workflow builds the installer and publishes it.
 
-### macOS and Windows from source
+### macOS
 
-No source changes are needed. Install Rust and Node, then `npm install &&
-npm run app:build`. The tray and hotkey work on both without the appindicator
-dependency, and git auto-commit shells out to whatever `git` is on `PATH`.
+Download `yatta_<version>_universal.dmg` from the
+[latest release](https://github.com/carlosbravoa/yatta/releases/latest) and
+drag yatta to Applications. It is not notarized, so macOS blocks the first
+launch: open *System Settings → Privacy & Security* and choose *Open Anyway*.
+Needs macOS 12 or later.
+
+To build it yourself, with the Xcode command line tools and Homebrew:
+
+```bash
+brew install rust node
+npm install
+npm run app:build    # .app + .dmg into src-tauri/target/release/bundle/
+```
+
+What differs from the other platforms: closing the window leaves yatta in the
+Dock by default (`Cmd` `Q` quits), the tray icon lives in the menu bar and opens
+its menu on click, and *Start yatta when I log in* writes a LaunchAgent to
+`~/Library/LaunchAgents/com.yatta.app.plist`. Git is Homebrew's if you have it,
+otherwise the one from the command line tools. Bundle settings for macOS are in
+`src-tauri/tauri.macos.conf.json`.
+
+### Windows from source
+
+Install Rust and Node, then `npm install && npm run tauri -- build --bundles
+nsis`. The tray and hotkey need no extra dependency, and git auto-commit shells
+out to whatever `git` is on `PATH`.
 
 ## Features
 
@@ -191,7 +214,7 @@ dependency, and git auto-commit shells out to whatever `git` is on `PATH`.
 | `E`           | Open the selected task          |
 | `←` / `→`     | Move a card between columns (board) |
 | `Esc`         | Close panel / clear search      |
-| `Ctrl` `R`    | Reload from disk                |
+| `Ctrl` `R`    | Reload from disk (`Cmd` `R` on macOS) |
 
 ## Using yatta from an agent
 
@@ -316,6 +339,7 @@ src-tauri/src/
   merge.rs              how two devices' versions of a task become one
   mcp.rs                `yatta --mcp`: the vault as an MCP server over stdio
   tray.rs               optional tray + hotkey (feature-gated)
+  macos.rs              keyboard focus around the quick-add popup
 plugin/skills/yatta/    the Claude skill; scripts/yatta.py ports task.rs + vault.rs
 .claude-plugin/         marketplace manifest, so the repo installs as a plugin
 ```

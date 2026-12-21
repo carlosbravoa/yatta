@@ -28,7 +28,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id("yatta-tray")
         .menu(&menu)
         .tooltip("yatta")
-        .show_menu_on_left_click(false)
+        // A menu bar icon opens its menu on any click; a tray icon elsewhere
+        // opens the app, with the menu on the right button.
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => focus_main(app),
             // A real popup, not "open the app and hope it comes forward".
@@ -38,11 +40,23 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
+            if cfg!(target_os = "macos") {
+                return;
+            }
             if let TrayIconEvent::Click { .. } = event {
                 focus_main(tray.app_handle());
             }
         });
 
+    // The menu bar recolours a template image to suit its background, so it
+    // wants a shape in the alpha channel rather than the colour icon.
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .icon(tauri::include_image!("icons/tray-macos.png"))
+            .icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     }

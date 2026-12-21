@@ -99,14 +99,16 @@ Releases are cut by pushing a version tag: bump the version in
 `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and
 `snap/snapcraft.yaml`, commit, then `git tag v<version> && git push --tags`.
 The `Release` workflow builds the installer and publishes it.
+The macOS disk image is added afterwards from a Mac with the signing
+certificate: `tools/release-macos.sh` builds, signs and notarizes it, then prints
+the upload command.
 
 ### macOS
 
 Download `yatta_<version>_universal.dmg` from the
 [latest release](https://github.com/carlosbravoa/yatta/releases/latest) and
-drag yatta to Applications. It is not notarized, so macOS blocks the first
-launch: open *System Settings → Privacy & Security* and choose *Open Anyway*.
-Needs macOS 12 or later.
+drag yatta to Applications. It runs on Apple silicon and Intel, is signed and
+notarized by Apple, and needs macOS 12 or later.
 
 To build it yourself, with the Xcode command line tools and Homebrew:
 

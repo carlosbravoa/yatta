@@ -153,8 +153,9 @@ jobs:
           if-no-files-found: error
 
 # Publishing is deliberately not automated here, so a merge never ships to
-# users on its own. The Windows, macOS and Linux downloads are published as a GitHub Release
-# by release.yml when a v* tag is pushed. Snaps go out by hand: download the
+# users on its own. The Windows and Linux downloads are published as a GitHub
+# Release by release.yml when a v* tag is pushed; the notarized macOS one is
+# added to it by hand with tools/release-macos.sh. Snaps go out by hand: download the
 # artifact and run
 #
 #   snapcraft upload ./yatta_<version>_<arch>.snap --release=edge

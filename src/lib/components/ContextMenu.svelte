@@ -4,6 +4,7 @@
   import { api } from "../api";
   import { store } from "../store.svelte";
   import type { Task } from "../types";
+  import { FILE_MANAGER } from "../platform";
   import Icon from "./Icon.svelte";
 
   const MENU_W = 210;
@@ -87,7 +88,7 @@
       <Icon name="external" size={13} />Open the markdown file
     </button>
     <button role="menuitem" onclick={() => run(showInFolder)}>
-      <Icon name="folder" size={13} />Show in file manager
+      <Icon name="folder" size={13} />Show in {FILE_MANAGER}
     </button>
 
     <div class="sep"></div>

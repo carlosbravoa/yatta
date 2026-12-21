@@ -133,6 +133,8 @@ jobs:
           path: ${{ steps.build.outputs.snap }}
           if-no-files-found: error
 
+  # No macOS job: its disk image is signed and notarized on the maintainer's
+  # Mac by tools/release-macos.sh, then uploaded to the release this creates.
   github-release:
     name: GitHub Release
     needs: [check, windows, linux]
@@ -180,7 +182,7 @@ jobs:
           # stays the headline route on Linux rather than one of three downloads
           # competing for attention. Kept on one line: an indented heredoc would
           # carry its indentation into the notes.
-          preamble=$'### Install\n\n**Linux** \u2014 `snap install yatta` (recommended: auto-updates, confined), or download the `.AppImage` below and make it executable, or the `.deb`.\n\n**Windows** \u2014 download the `-setup.exe` below. It is unsigned, so SmartScreen will warn: choose *More info* then *Run anyway*.'
+          preamble=$'### Install\n\n**Linux** \u2014 `snap install yatta` (recommended: auto-updates, confined), or download the `.AppImage` below and make it executable, or the `.deb`.\n\n**Windows** \u2014 download the `-setup.exe` below. It is unsigned, so SmartScreen will warn: choose *More info* then *Run anyway*.\n\n**macOS** \u2014 download the `.dmg` below (Apple silicon and Intel) and drag yatta to Applications. If it is not listed yet, it follows shortly after the other downloads.'
           body="$(gh release view "$GITHUB_REF_NAME" --repo "$REPO" --json body --jq .body)"
           printf '%s\n\n---\n\n%s\n' "$preamble" "$body" \
             | gh release edit "$GITHUB_REF_NAME" --repo "$REPO" --notes-file -

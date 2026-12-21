@@ -45,9 +45,11 @@ pub struct Settings {
     pub reminder_times: Vec<String>,
     /// Keep running in the tray when the window is closed, instead of
     /// quitting. Only honoured when a tray icon actually exists -- otherwise
-    /// closing the window would strand the app with no way back.
+    /// closing the window would strand the app with no way back. macOS always
+    /// has the Dock icon, and there staying open is what people expect, so it
+    /// is the default.
     pub close_to_tray: bool,
-    /// Start yatta at login, via an XDG autostart entry.
+    /// Start yatta at login, via the platform's own mechanism.
     pub autostart: bool,
 
     /// Width of the task detail panel, in CSS pixels.
@@ -77,7 +79,7 @@ impl Default for Settings {
             first_run_done: false,
             reminders_enabled: true,
             reminder_times: vec!["09:00".into()],
-            close_to_tray: false,
+            close_to_tray: cfg!(target_os = "macos"),
             autostart: false,
             detail_width: 380,
             last_reminder: String::new(),

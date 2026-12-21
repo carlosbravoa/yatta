@@ -11,6 +11,7 @@
   import { confetti } from "../confetti";
   import { store } from "../store.svelte";
   import { PRIORITIES, PRIORITY_LABEL, type Priority, type Status, type Task } from "../types";
+  import { FILE_MANAGER } from "../platform";
   import Icon from "./Icon.svelte";
 
   let { task }: { task: Task } = $props();
@@ -574,7 +575,7 @@
       <button class="btn icon" onclick={openInEditor} title="Open the markdown file" aria-label="Open the markdown file">
         <Icon name="external" size={14} />
       </button>
-      <button class="btn icon" onclick={revealFile} title="Show in file manager" aria-label="Show in file manager">
+      <button class="btn icon" onclick={revealFile} title="Show in {FILE_MANAGER}" aria-label="Show in {FILE_MANAGER}">
         <Icon name="folder" size={14} />
       </button>
       {#if !draft.archived}

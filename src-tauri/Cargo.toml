@@ -31,6 +31,10 @@ dirs = "7"
 # build (`--no-default-features`) has zero native tray/hotkey dependencies.
 tauri-plugin-global-shortcut = { version = "2", optional = true }
 
+# Application focus around the quick-add popup. Already in the tree through tauri.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSRunningApplication", "NSWorkspace", "libc"] }
+
 [features]
 default = ["desktop-integration"]
 

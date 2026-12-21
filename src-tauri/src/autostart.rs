@@ -7,7 +7,7 @@
 //! session agent reads `$SNAP_USER_DATA/.config/autostart` instead, so even the
 //! Linux destination depends on how the app was installed.
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::path::PathBuf;
 
 #[cfg(target_os = "linux")]
@@ -121,9 +121,86 @@ pub fn apply(enabled: bool) -> Result<(), String> {
     }
 }
 
-/// macOS would need a LaunchAgent plist; not implemented yet, and saying so is
-/// better than a switch that silently does nothing.
-#[cfg(not(any(target_os = "linux", windows)))]
+/// Matches the bundle identifier, so System Settings can tie the login item
+/// back to the app.
+#[cfg(target_os = "macos")]
+const LABEL: &str = "com.yatta.app";
+
+#[cfg(target_os = "macos")]
+fn agent_file() -> Option<PathBuf> {
+    dirs::home_dir().map(|h| h.join("Library/LaunchAgents").join(format!("{LABEL}.plist")))
+}
+
+/// The LaunchAgent that starts `exe` at login. launchd passes the path as an
+/// argument vector, so spaces need no quoting, but it is still XML.
+#[cfg(target_os = "macos")]
+fn agent_plist(exe: &str) -> String {
+    let exe = exe.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{LABEL}</string>
+    <key>AssociatedBundleIdentifiers</key>
+    <string>{LABEL}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{exe}</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>
+"#
+    )
+}
+
+/// macOS reads per-user LaunchAgents at login.
+///
+/// Only the file is touched; launchd is never asked to load or unload it.
+/// Loading would start a second copy on the spot, and unloading would kill
+/// this one if launchd is what started it. The next login picks up the change.
+#[cfg(target_os = "macos")]
+pub fn apply(enabled: bool) -> Result<(), String> {
+    let Some(path) = agent_file() else {
+        return Err("could not work out where login items belong".into());
+    };
+
+    if !enabled {
+        return match std::fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(format!("could not remove {}: {e}", path.display())),
+        };
+    }
+
+    // See the Linux branch: a dev build must not claim the login item.
+    if cfg!(debug_assertions) {
+        return Err("not writing an autostart entry from a development build".into());
+    }
+
+    let exe = std::env::current_exe()
+        .map_err(|e| format!("could not find this executable: {e}"))?;
+    let exe = exe.to_string_lossy();
+    // A quarantined app opened outside /Applications runs from a randomised
+    // read-only mount that is gone by the next login.
+    if exe.contains("/AppTranslocation/") {
+        return Err("move yatta to the Applications folder before starting it at login".into());
+    }
+
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    }
+    std::fs::write(&path, agent_plist(&exe))
+        .map_err(|e| format!("could not write {}: {e}", path.display()))
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 pub fn apply(_enabled: bool) -> Result<(), String> {
     Err("launching at login is not supported on this platform yet".into())
 }
@@ -150,5 +227,29 @@ mod tests {
         // apply(false) runs the remove path; with no entry present it must
         // still report success rather than surfacing a NotFound to the user.
         assert!(apply(false).is_ok());
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod macos_tests {
+    use super::*;
+
+    #[test]
+    fn the_agent_is_a_valid_plist_whatever_the_path() {
+        let dir = std::env::temp_dir().join(format!("yatta-agent-{}", crate::task::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("agent.plist");
+        let exe = "/Applications/Odds & <Ends>/yatta.app/Contents/MacOS/yatta";
+        std::fs::write(&file, agent_plist(exe)).unwrap();
+
+        // The system's own parser, since launchd ignores a bad file silently.
+        let out = std::process::Command::new("/usr/bin/plutil")
+            .args(["-extract", "ProgramArguments.0", "raw", "-o", "-"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), exe);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1,5 +1,7 @@
 mod autostart;
 mod git;
+#[cfg(target_os = "macos")]
+mod macos;
 mod mcp;
 mod merge;
 mod reminders;
@@ -143,6 +145,9 @@ pub fn open_quick_add(app: &AppHandle) {
         return;
     }
 
+    #[cfg(target_os = "macos")]
+    macos::remember_front_app();
+
     let built = WebviewWindowBuilder::new(
         app,
         "quickadd",
@@ -160,8 +165,15 @@ pub fn open_quick_add(app: &AppHandle) {
     .center()
     .build();
 
-    if let Err(e) = built {
-        eprintln!("yatta: could not open the quick-add window ({e})");
+    match built {
+        // Opening the window does not bring the app forward on macOS, and
+        // without that the keystrokes keep going to the app in front.
+        Ok(window) => {
+            if cfg!(target_os = "macos") {
+                let _ = window.set_focus();
+            }
+        }
+        Err(e) => eprintln!("yatta: could not open the quick-add window ({e})"),
     }
 }
 
@@ -181,6 +193,8 @@ fn quick_add_done(app: AppHandle) {
 fn close_quick_add(app: AppHandle) {
     if let Some(window) = app.get_webview_window("quickadd") {
         let _ = window.close();
+        #[cfg(target_os = "macos")]
+        macos::return_to_front_app();
     }
 }
 
@@ -598,6 +612,17 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building yatta")
         .run(|app, event| {
+            // Clicking the Dock icon, or opening the app again from Finder,
+            // reaches the running copy as this event. The window may have
+            // been closed, and an open popup alone does not count as one.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { has_visible_windows, .. } = &event {
+                if !has_visible_windows || app.get_webview_window("main").is_none() {
+                    show_main(app);
+                }
+                return;
+            }
+
             let tauri::RunEvent::ExitRequested { code, api, .. } = &event else { return };
 
             // `code` is set when something asked to quit outright -- the tray's
@@ -607,12 +632,19 @@ pub fn run() {
                 return;
             }
 
+            // Something must remain to reopen the window from: the tray icon,
+            // or on macOS the Dock icon, which is always there.
+            let has_dock = cfg!(target_os = "macos");
+            let has_tray = cfg!(feature = "desktop-integration");
             let keep_running = app
                 .try_state::<AppState>()
-                .and_then(|state| state.settings.lock().ok().map(|s| s.close_to_tray && s.tray_enabled))
+                .and_then(|state| {
+                    let s = state.settings.lock().ok()?;
+                    Some(s.close_to_tray && (has_dock || (has_tray && s.tray_enabled)))
+                })
                 .unwrap_or(false);
 
-            if keep_running && cfg!(feature = "desktop-integration") {
+            if keep_running {
                 api.prevent_exit();
             }
         });

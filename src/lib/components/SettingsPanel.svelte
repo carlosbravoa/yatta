@@ -4,6 +4,7 @@
   import { openPath, openUrl } from "@tauri-apps/plugin-opener";
   import { fade, scale } from "svelte/transition";
   import { undoable } from "../history";
+  import { isMac } from "../platform";
   import { store } from "../store.svelte";
   import Icon from "./Icon.svelte";
 
@@ -222,7 +223,7 @@
       <label class="row toggle">
         <div class="text">
           <span class="label">Start yatta when I log in</span>
-          <span class="hint">Adds a standard autostart entry; removing the toggle removes it.</span>
+          <span class="hint">{isMac ? "Adds a login item" : "Adds a standard autostart entry"}; removing the toggle removes it.</span>
         </div>
         <input
           type="checkbox"
@@ -231,12 +232,16 @@
         />
       </label>
 
-      {#if store.supportsTray && store.settings.tray_enabled}
+      {#if isMac || (store.supportsTray && store.settings.tray_enabled)}
         <label class="row toggle">
           <div class="text">
             <span class="label">Keep running when I close the window</span>
             <span class="hint">
-              Closing hides yatta to the tray instead of quitting. Reopen it from the tray icon.
+              {#if isMac}
+                Reopen it from the Dock. Reminders only arrive while yatta is running.
+              {:else}
+                Closing hides yatta to the tray instead of quitting. Reopen it from the tray icon.
+              {/if}
             </span>
           </div>
           <input
@@ -383,7 +388,7 @@
         <h3>Desktop integration</h3>
         <label class="row toggle">
           <div class="text">
-            <span class="label">Tray icon and global hotkey</span>
+            <span class="label">{isMac ? "Menu bar" : "Tray"} icon and global hotkey</span>
             <span class="hint">Keeps yatta reachable when the window is closed.</span>
           </div>
           <input
@@ -397,8 +402,12 @@
             <div class="text">
               <span class="label">Quick-add hotkey</span>
               <span class="hint">
-                Wayland reserves global shortcuts for the desktop, so bind this in your system
-                keyboard settings instead if it doesn't take.
+                {#if isMac}
+                  Opens the quick-add box from any app. <code>CmdOrCtrl</code> means ⌘ here.
+                {:else}
+                  Wayland reserves global shortcuts for the desktop, so bind this in your system
+                  keyboard settings instead if it doesn't take.
+                {/if}
               </span>
             </div>
             <input
@@ -481,7 +490,7 @@
         <div><dt><kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Move a card (board view)</dd></div>
         <div><dt><kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Resize details (when the grip has focus)</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Close panel or clear search</dd></div>
-        <div><dt><kbd>Ctrl</kbd><kbd>R</kbd></dt><dd>Reload from disk</dd></div>
+        <div><dt><kbd>{isMac ? "⌘" : "Ctrl"}</kbd><kbd>R</kbd></dt><dd>Reload from disk</dd></div>
       </dl>
     </section>
   </div>
